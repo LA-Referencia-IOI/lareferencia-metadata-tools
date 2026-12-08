@@ -87,6 +87,20 @@ enrichments lookup edition-001/enrichments.sqlite --identifier oai:example:1
 
 Ingestion accepts JSONL and JSONL.GZ. A call commits its iterable atomically. A failed or interrupted batch rolls back. Separate files can serve as batches within an immutable run descriptor. Publish after all intended batches complete. Each result replaces the producer's entire contribution to that item. Empty `fields` records an evaluated empty result. Omitted items retain their previous results. A new run ID permits new provenance. Identity or input-hash conflicts reject the batch. The most recently committed result for each item and producer is current.
 
+## Combine published editions
+
+Use `enrichments merge` to build one edition for an `ImportEnrichments` rule with mappings for multiple producers. Each input is a published edition directory or the path to its manifest. For installed Argentina editions, run:
+
+```sh
+enrichments merge /srv/metadata-enrichments/ar-combined-edition \
+  /volumes/tmp/data/AR/enrichments/license.manifest.json \
+  /volumes/tmp/data/AR/enrichments/ford.manifest.json
+```
+
+All inputs must have the same network, snapshot and variant. The output contains the union of catalog IDs and preserves each producer's results, including empty evaluations, the order and attributes of occurrences, and run metadata. A shared ID must have the same OAI identifier and metadata hash in every input. Conflicting run metadata, duplicate results for the same catalog ID and producer, and checksum mismatches cause the merge to fail.
+
+The new directory contains `enrichments.sqlite` and `manifest.json`. The output manifest records the input manifests and SQLite hashes. Rebuild the combined edition when either input changes. To activate it, install it and configure one rule with all desired mappings and their producer IDs.
+
 ## Install an edition for the transformer
 
 Install the published SQLite at `{store.basepath}/{NETWORK}/enrichments/facetas.sqlite`.

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from lareferencia_metadata_tools.build_rights_enrichment import COPYRIGHT, L1, L2, rights_fields, license_facets
-from enrichment_package import lookup, publish, upsert_batch
+from enrichment_package import lookup, merge_editions, publish, upsert_batch
 from enrichment_package.store import digest
 from lareferencia_metadata_tools.enrichments import read_returns
 
@@ -53,6 +53,63 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(digest(stable), manifest['files'][0]['sha256'])
         with self.assertRaises(FileExistsError):
             publish(self.db, edition)
+
+    def make_edition(self, name, run, items):
+        work = self.root / f'{name}.sqlite'
+        upsert_batch(work, run, items)
+        edition = self.root / name
+        publish(work, edition)
+        return edition
+
+    def test_merge_preserves_items_results_and_source_manifests(self):
+        rights = self.make_edition('rights', self.run, [dict(self.item, sourceRef='rights:2')])
+        ford_run = dict(self.run, producer='ford', type='classification', exportId='exp-ford')
+        field = 'dc.subject.ford_field'
+        shared = dict(self.item, sourceRef='ford:3', fields={field: [
+            {'value': '5.1', 'probability': 0.6}, {'value': '5.1', 'probability': 0.3},
+        ]})
+        only_ford = dict(self.item, catalogId='another', identifier='oai:y', fields={})
+        ford = self.make_edition('ford', ford_run, [shared, only_ford])
+        # Installed databases are named by producer, as declared by the adjacent manifest.
+        ford_manifest = ford / 'ford.manifest.json'
+        data = json.loads((ford / 'manifest.json').read_text())
+        data['files'][0]['path'] = 'ford.sqlite'
+        (ford / 'enrichments.sqlite').rename(ford / 'ford.sqlite')
+        ford_manifest.write_text(json.dumps(data))
+        destination = self.root / 'combined'
+        manifest = merge_editions([rights, ford_manifest], destination)
+        self.assertEqual(manifest['counts'], dict(items=2, results=3, occurrences=3))
+        self.assertEqual(manifest['runs'], [ford_run, self.run])
+        self.assertEqual(manifest['sources'][1]['manifestSha256'], digest(ford_manifest))
+        output = destination / 'enrichments.sqlite'
+        self.assertEqual(manifest['files'][0]['sha256'], digest(output))
+        combined = lookup(output, catalog_id='stored')
+        self.assertEqual(combined['enrichments']['ford'], lookup(ford / 'ford.sqlite', catalog_id='stored')['enrichments']['ford'])
+        self.assertEqual(combined['enrichments']['rights'],
+                         lookup(rights / 'enrichments.sqlite', catalog_id='stored')['enrichments']['rights'])
+        self.assertEqual(lookup(output, identifier='oai:y')['enrichments']['ford']['fields'], {})
+
+    def test_merge_rejects_conflicts_without_publishing(self):
+        base = self.make_edition('base', self.run, [self.item])
+        destination = self.root / 'combined'
+        for name, run, item, message in (
+            ('scope', dict(self.run, snapshot='other'), self.item, 'same network, snapshot and variant'),
+            ('identity', dict(self.run, producer='ford'), dict(self.item, metadataHash='changed'), 'identity or metadata hash'),
+            ('run', dict(self.run, exportId='exp-other'), self.item, 'conflicting run provenance'),
+            ('result', dict(self.run, runId='other'), self.item, 'duplicate producer result'),
+        ):
+            with self.subTest(name=name):
+                other = self.make_edition(name, run, [item])
+                with self.assertRaisesRegex(ValueError, message):
+                    merge_editions([base, other], destination)
+                self.assertFalse(destination.exists())
+        manifest_path = base / 'manifest.json'
+        manifest = json.loads(manifest_path.read_text())
+        manifest['files'][0]['sha256'] = 'sha256:incorrect'
+        manifest_path.write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
+            merge_editions([base, base], destination)
+        self.assertFalse(destination.exists())
 
     def test_bad_last_line_is_not_partially_published(self):
         row = dict(catalogId='one', identifier='oai:one', metadataHash='hash',

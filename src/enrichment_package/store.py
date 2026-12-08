@@ -156,7 +156,7 @@ def lookup(path, *, catalog_id=None, identifier=None):
         return dict(**info, catalogId=catalog, identifier=oai, metadataHash=metadata_hash, enrichments=producers)
 
 
-def publish(path, destination):
+def publish(path, destination, *, sources=None):
     """Verify a consistent, standalone snapshot before making its directory visible."""
     destination = Path(destination)
     if destination.exists():
@@ -179,6 +179,8 @@ def publish(path, destination):
             runs = [json.loads(r[0]) for r in db.execute('SELECT metadata FROM runs ORDER BY producer,run_key')]
             manifest = dict(**scope(db), counts=counts, runs=runs)
         manifest['files'] = [dict(path=output.name, bytes=output.stat().st_size, sha256=digest(output))]
+        if sources is not None:
+            manifest['sources'] = sources
         (temp / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
         os.rename(temp, destination)
         return manifest
