@@ -216,9 +216,7 @@ build-embedding-inputs "$ANNOTATED_DIR" > entries.jsonl
 
 This example creates texts per language for records with a title. Unknown-language occurrences get individual entries. New annotated packages keep the keywords in metadata and omit them from these texts. The example also reads historical v1 packages and respects their recorded keyword assignments. Use `--classified-only` to exclude uncertain fallbacks from this per-language view.
 
-## Verification with Uruguay
-
-The reference export for UY snapshot 4186 contains 30,752 records with usable titles. The combined recipe produces 30,752 inputs and preserves the 2,040 uncertain description selections from the historical annotation. The historical per-language pilot produced 53,737 inputs.
+## Run the tests
 
 Run the preparer tests from this repository after installing the package.
 
