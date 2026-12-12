@@ -1,6 +1,7 @@
 """Regression tests for the generic store and the rights producer."""
 from pathlib import Path
 import json
+import os
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
@@ -63,6 +64,9 @@ class PackageTest(unittest.TestCase):
 
     def test_merge_preserves_items_results_and_source_manifests(self):
         rights = self.make_edition('rights', self.run, [dict(self.item, sourceRef='rights:2')])
+        # A filesystem may refresh an old access time when the merge reads the sealed database.
+        sealed = rights / 'enrichments.sqlite'
+        os.utime(sealed, ns=(1, sealed.stat().st_mtime_ns))
         ford_run = dict(self.run, producer='ford', type='classification', exportId='exp-ford')
         field = 'dc.subject.ford_field'
         shared = dict(self.item, sourceRef='ford:3', fields={field: [

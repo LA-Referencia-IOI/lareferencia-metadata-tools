@@ -10,6 +10,11 @@ from tempfile import TemporaryDirectory
 from .store import digest, publish, scope
 
 
+def _file_identity(stat):
+    """Reads may update access time without changing the sealed edition."""
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
 def _open_manifest(source):
     path = source / 'manifest.json' if source.is_dir() else source
     raw = path.read_bytes()
@@ -113,7 +118,7 @@ def merge_editions(sources, destination):
                 db.execute('ATTACH DATABASE ? AS incoming', (database.as_uri() + '?mode=ro',))
                 with db:
                     _import_source(db, manifest, database)
-                    if database.stat() != stat:
+                    if _file_identity(database.stat()) != _file_identity(stat):
                         raise ValueError(f'{database}: source changed during merge')
                 db.execute('DETACH DATABASE incoming')
                 lineage.append(provenance)
