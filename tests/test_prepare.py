@@ -220,13 +220,16 @@ class PackageTest(unittest.TestCase):
         self.assertTrue(list(build_inputs(dest)))
 
     def test_existing_profiles_auto_matches_explicit_and_opt_in_ford(self):
-        for name, ver in [('bibliographic-roles', '1.0'), ('classification-embeddings', '2.0')]:
+        for name, ver in [('bibliographic-roles', '1.0'), ('bibliographic-roles', '1.1'),
+                          ('classification-embeddings', '2.0'), ('classification-embeddings', '2.1')]:
             self.profile.update(name=name, version=ver)
             (self.root/'mapping.json').write_text(p.compact(self.profile))
             self.rows[0]['data']['keywords'] = [{'value':'http://purl.org/becyt/ford/5.4'}]
             self.dump()
+            _, parts = p.postprocess.package_parts(self.root)
+            self.assertEqual(parts, [self.root / self.part])
             for combine in [False, True]:
-                with self.subTest(mapping=name, combine=combine):
+                with self.subTest(mapping=name, version=ver, combine=combine):
                     _, auto = self.execute(combine=combine, include_provenance=True)
                     _, explicit = self.execute(combine=combine, include_provenance=True,
                                                annotation_profile='bibliographic')

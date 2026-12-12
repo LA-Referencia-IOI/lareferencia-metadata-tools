@@ -2,7 +2,7 @@
 
 Use [prepare-embedding-metadata](EMBEDDING_METADATA.md) for the Java-to-Python workflow and the combined input contract. The rest of this guide describes the original training and evaluation pilot.
 
-Este piloto lee paquetes JSONL completos de los perfiles `classification-embeddings` 2.0 y `bibliographic-roles` 1.0. Clasifica cada ocurrencia con fastText en CPU. La entrada mínima comprende `manifest.json`, `mapping.json` y las partes JSONL correspondientes. Comprueba el SHA-256 de las partes y reconcilia las filas con el manifiesto.
+Este piloto lee paquetes JSONL completos de los perfiles `classification-embeddings` (2.0 y 2.1) y `bibliographic-roles` (1.0 y 1.1). Clasifica cada ocurrencia con fastText en CPU. La entrada mínima comprende `manifest.json`, `mapping.json` y las partes JSONL correspondientes. Comprueba el SHA-256 de las partes y reconcilia las filas con el manifiesto.
 
 ## Ejecución
 

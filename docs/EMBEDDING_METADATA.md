@@ -10,7 +10,7 @@ From the LA Referencia shell, export the original metadata for the required netw
 export-metadata --network UY --variant original --format jsonl --mapping config/exports/bibliographic-roles-v1.json --compression gzip --output /srv/metadata-exports
 ```
 
-Install the Python command from this repository and provision the approved `lid.176.ftz` and `role.bin` files in the same models directory. The [pilot guide](BIBLIOGRAPHIC_CLASSIFIER.md) documents how to obtain the language model and train the role model. The preparer also accepts the `classification-embeddings` 2.0 profile.
+Install the Python command from this repository and provision the approved `lid.176.ftz` and `role.bin` files in the same models directory. The [pilot guide](BIBLIOGRAPHIC_CLASSIFIER.md) documents how to obtain the language model and train the role model. The preparer also accepts `classification-embeddings` 2.0 and 2.1.
 
 ```sh
 python3.12 -m venv .venv
@@ -149,8 +149,8 @@ view independently of the export mapping. Its default is `auto`:
 
 | Export mapping | `auto` resolves to | Source subject array |
 | --- | --- | --- |
-| `bibliographic-roles` 1.0 | `bibliographic` | `keywords` |
-| `classification-embeddings` 2.0 | `bibliographic` | `keywords` |
+| `bibliographic-roles` 1.0 and 1.1 | `bibliographic` | `keywords` |
+| `classification-embeddings` 2.0 and 2.1 | `bibliographic` | `keywords` |
 | `subjects-ford` 1.0 | `ford-level2` | `subjects` |
 
 Existing commands, classification thresholds, role rules, abstract fallback,

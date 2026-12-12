@@ -21,7 +21,7 @@ from . import annotation_profiles, combined, postprocess
 IDENTITY = ("network", "catalogId", "identifier", "metadataHash")
 FAMILIES = ("titles", "abstracts", "keywords", "affiliations", "funders", "documentTypes", "otherDescriptions")
 INPUT_FIELDS = ("titles", "descriptions", "keywords", "affiliations", "funders", "types")
-PROFILES = {("bibliographic-roles", "1.0"), ("classification-embeddings", "2.0"), annotation_profiles.FORD_MAPPING}
+PROFILES = postprocess.BIBLIOGRAPHIC_MAPPINGS | {annotation_profiles.FORD_MAPPING}
 PART = re.compile(r"[^/]+/part-[0-9]+\.jsonl(?:\.gz)?")
 INDEX = """CREATE TABLE records (
     network TEXT NOT NULL, catalog_id TEXT NOT NULL,
