@@ -53,3 +53,8 @@ Provision fastText and Gemma models separately. See the
 
 Run the tests with `python -m unittest discover -s tests` in an environment
 with the bibliographic dependencies.
+
+## Design reports
+
+- [Incremental processing and reuse of embeddings and FORD predictions](docs/INCREMENTAL_METADATA_PROCESSING.md)
+  documents the Uruguay comparison and the proposed processing workflow (in Spanish).
