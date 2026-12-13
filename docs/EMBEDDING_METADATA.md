@@ -10,7 +10,7 @@ From the LA Referencia shell, export the original metadata for the required netw
 export-metadata --network UY --variant original --format jsonl --mapping config/exports/bibliographic-roles-v1.json --compression gzip --output /srv/metadata-exports
 ```
 
-Install the Python command from this repository and provision the approved `lid.176.ftz` and `role.bin` files in the same models directory. The [pilot guide](BIBLIOGRAPHIC_CLASSIFIER.md) documents how to obtain the language model and train the role model. The preparer also accepts the `classification-embeddings` 2.0 profile.
+Install the Python command from this repository and provision the approved `lid.176.ftz` and `role.bin` files in the same models directory. The [pilot guide](BIBLIOGRAPHIC_CLASSIFIER.md) documents how to obtain the language model and train the role model. The preparer also accepts `classification-embeddings` 2.0 and 2.1.
 
 ```sh
 python3.12 -m venv .venv
@@ -149,14 +149,14 @@ view independently of the export mapping. Its default is `auto`:
 
 | Export mapping | `auto` resolves to | Source subject array |
 | --- | --- | --- |
-| `bibliographic-roles` 1.0 | `bibliographic` | `keywords` |
-| `classification-embeddings` 2.0 | `bibliographic` | `keywords` |
+| `bibliographic-roles` 1.0 and 1.1 | `bibliographic` | `keywords` |
+| `classification-embeddings` 2.0 and 2.1 | `bibliographic` | `keywords` |
 | `subjects-ford` 1.0 | `ford-level2` | `subjects` |
 
 Existing commands, classification thresholds, role rules, abstract fallback,
 language detection, keyword preservation and combined recipes retain their
 behavior for the two previous mappings. The manifest now includes the additive
-`annotationProfile` object with `name`, `version` (`1.0`) and `requested`.
+`annotationProfile` object with `name`, `version` (`1.0` for bibliographic, `1.1` for ford-level2) and `requested`.
 Input mappings still must pass the inventory, version and identity checks.
 
 ```sh
@@ -179,7 +179,12 @@ two numeric components, a first component from 1 to 6 and a positive second
 component without leading zeros. This is structural selection, not validation
 against a complete vocabulary release. `5`, `5.4.1`, trailing path segments,
 queries, labels and unrelated URLs are excluded. Peruvian `pe-repo/ocde/ford`
-identifiers are preserved in `subjects` but are not translated to BECyT codes.
+identifiers are preserved in `subjects`. Since annotation profile 1.1,
+full `http(s)://purl.org/pe-repo/ocde/ford#A.BB.CC` literals map through an
+explicit table of 29 checked branches to the canonical BECyT second-level
+terms. For example, `5.02.04` and `5.02.00` both map to `5.2`.
+General `A.00.00` identifiers and branches outside the table stay in
+`subjects` without generating a label.
 HTTP and HTTPS versions of a code produce one canonical HTTPS term.
 
 Records without second-level codes remain in the output with `subjectTerms: []`.
@@ -211,9 +216,7 @@ build-embedding-inputs "$ANNOTATED_DIR" > entries.jsonl
 
 This example creates texts per language for records with a title. Unknown-language occurrences get individual entries. New annotated packages keep the keywords in metadata and omit them from these texts. The example also reads historical v1 packages and respects their recorded keyword assignments. Use `--classified-only` to exclude uncertain fallbacks from this per-language view.
 
-## Verification with Uruguay
-
-The reference export for UY snapshot 4186 contains 30,752 records with usable titles. The combined recipe produces 30,752 inputs and preserves the 2,040 uncertain description selections from the historical annotation. The historical per-language pilot produced 53,737 inputs.
+## Run the tests
 
 Run the preparer tests from this repository after installing the package.
 
@@ -225,8 +228,10 @@ Run the preparer tests from this repository after installing the package.
 
 Run `prepare-classification-dataset --input "$ANNOTATED_DIR" --output "$OUTPUT_DIR" --mode train --text-format gemma-classification`.
 It reads a complete v2 annotated package and writes a new `cls-…` directory with a manifest and UTF-8 `records.jsonl.gz`.
-Each row contains `network`, `catalogId`, ordered `languages`, one `text`, and `labels` (distinct second-level BECyT codes from `subjectTerms`).
+Each row contains `network`, `catalogId`, ordered `languages`, one `text`, and `labels` (distinct codes selected from `subjectTerms` by the label profile).
 Join the row to the annotated package by network and catalog ID. Its manifest is identified by package ID and SHA-256.
+
+Use `--label-profile ford-level2` (default) for specific BECyT disciplines or `ford-level1` to collapse them to distinct parent areas 1–6. The first-level profile also accepts explicitly curated single-digit BECyT areas. For `--label-profile ods`, supply subject terms with `scheme: "ods"` and string goal codes `"1"` through `"17"`. These profiles need their respective reference terms in the annotated input. All three use the same text recipe. `--recipe-from` inherits the source label profile unless explicitly overridden.
 
 The v1 recipe reads titles then abstracts, trims surrounding whitespace, skips blank values and groups occurrences by language in first-seen order. Paragraphs are separated by two newlines. By default it skips uncertain fallback abstracts. Use `--include-fallback` to include them. Rows with no usable text are counted and omitted in both modes.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Annotate titles and descriptions from a COMPLETE classification-embeddings 2.0 JSONL export."""
+"""Annotate titles and descriptions from a COMPLETE bibliographic JSONL export."""
 import argparse
 from collections import Counter, defaultdict
 from functools import lru_cache
@@ -26,6 +26,10 @@ LANG_THRESHOLD = 0.75
 LANG_MARGIN = 0.20
 ROLE_THRESHOLD = 0.90
 MIN_ABSTRACT_WORDS = 12
+BIBLIOGRAPHIC_MAPPINGS = {
+    ("classification-embeddings", "2.0"), ("classification-embeddings", "2.1"),
+    ("bibliographic-roles", "1.0"), ("bibliographic-roles", "1.1"),
+}
 
 
 def clean(value):
@@ -41,9 +45,8 @@ def sha(path):
 def package_parts(package):
     manifest = json.loads((package / "manifest.json").read_text())
     mapping = json.loads((package / "mapping.json").read_text())
-    profiles = {("classification-embeddings", "2.0"), ("bibliographic-roles", "1.0")}
     if (manifest["status"] != "COMPLETE" or manifest["options"]["format"] != "jsonl"
-            or (mapping["name"], mapping["version"]) not in profiles):
+            or (mapping["name"], mapping["version"]) not in BIBLIOGRAPHIC_MAPPINGS):
         raise ValueError(f"Incompatible export: {package}")
     parts = []
     for entry in manifest["files"]:

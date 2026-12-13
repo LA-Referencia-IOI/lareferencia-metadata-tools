@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from enrichment_package import lookup
 from enrichment_package.store import digest
+from lareferencia_metadata_tools.rights_export import RightsExport
 from lareferencia_metadata_tools.run_rights_pipeline import resolve_shell, run_pipeline
 
 
@@ -83,6 +84,23 @@ class PipelineTest(unittest.TestCase):
             self.assertEqual(fields['dc.rights.copyright'],[{'value':'NOTICE'}])
             self.assertEqual(lookup(db,identifier='oai:empty')['enrichments']['rights']['fields'],{})
             self.assertEqual(result['items'],2)
+
+    def test_reads_both_license_profiles_and_checks_version_against_selector(self):
+        mapping_file = self.export / 'mapping.json'
+        mapping = json.loads(mapping_file.read_bytes())
+        for version, selector in [('1.1', 'dc.rights.*'), ('1.2', ['dc.rights', 'dc.rights.*'])]:
+            with self.subTest(version=version):
+                mapping['version'] = version
+                mapping['fields']['licenses']['select'] = selector
+                mapping_file.write_text(json.dumps(mapping))
+                self.write_export(self.rows)
+                self.assertEqual([row for row, _ in RightsExport(self.export, 'PY').rows()], self.rows)
+
+        mapping['version'] = '1.1'
+        mapping_file.write_text(json.dumps(mapping))
+        self.write_export(self.rows)
+        with self.assertRaisesRegex(ValueError, 'licenses'):
+            RightsExport(self.export, 'PY')
 
     def test_empty_export(self):
         self.write_export([])

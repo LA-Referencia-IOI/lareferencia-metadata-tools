@@ -9,6 +9,12 @@ import sqlite3
 from enrichment_package.store import digest, readonly
 
 
+LICENSE_SELECTORS = {
+    '1.1': 'dc.rights.*',
+    '1.2': ['dc.rights', 'dc.rights.*'],
+}
+
+
 class RightsExport:
     """Keep the export catalog open read-only while streaming its record parts."""
 
@@ -30,9 +36,10 @@ class RightsExport:
         for name in ('mapping.json', 'records.sqlite'):
             self.verify(name)
         mapping = json.loads((self.root / 'mapping.json').read_text())
-        if (mapping.get('name') != 'licenses' or mapping.get('version') != '1.1'
-                or mapping['fields']['licenses']['select'] != 'dc.rights.*'):
-            raise ValueError('Expected the licenses 1.1 extraction profile')
+        version = mapping.get('version')
+        if (mapping.get('name') != 'licenses' or version not in LICENSE_SELECTORS
+                or mapping['fields']['licenses']['select'] != LICENSE_SELECTORS[version]):
+            raise ValueError('Expected the licenses 1.1 or 1.2 extraction profile')
         self.parts = sorted(name for name in self.files
                             if Path(name).parent.as_posix() == network
                             and name.endswith(('.jsonl', '.jsonl.gz')))

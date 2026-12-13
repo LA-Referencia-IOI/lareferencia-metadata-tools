@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from enrichment_package import lookup, lookup_vector, publish, publish_vectors, upsert_batch
+from enrichment_package import lookup, lookup_vector, merge_editions, publish, publish_vectors, upsert_batch
 
 
 def read_returns(path, run):
@@ -46,6 +46,10 @@ def main():
     edition = commands.add_parser('publish')
     edition.add_argument('database', type=Path)
     edition.add_argument('destination', type=Path)
+    merge = commands.add_parser('merge', help='Combine sealed enrichment editions into a new edition')
+    merge.add_argument('destination', type=Path)
+    merge.add_argument('sources', type=Path, nargs='+', metavar='SOURCE',
+                       help='Edition directory or manifest JSON, at least two')
     vectors = commands.add_parser('pack-vectors', help='Convert a vector JSONL gzip package to SQLite')
     vectors.add_argument('source', type=Path)
     vectors.add_argument('destination', type=Path)
@@ -60,6 +64,8 @@ def main():
             result = {'evaluated': upsert_batch(args.database, run, read_returns(args.jsonl, run))}
         elif args.command == 'lookup':
             result = lookup(args.database, catalog_id=args.catalog_id, identifier=args.identifier)
+        elif args.command == 'merge':
+            result = merge_editions(args.sources, args.destination)
         elif args.command == 'pack-vectors':
             result = publish_vectors(args.source, args.destination)
         elif args.command == 'lookup-vector':

@@ -32,7 +32,7 @@ run-rights-pipeline --network PY \
   --export-dir /srv/metadata-enrichments/PY/run-UUID/exports/exp-UUID
 ```
 
-The input must be a COMPLETE original JSONL export with the licenses 1.1 profile and its original `records.sqlite`. Checksums, sizes, identities, metadata hashes and line locators are checked. A multi-network package is restricted to the selected network. A valid empty export publishes zero evaluated items.
+The input must be a COMPLETE original JSONL export with the licenses 1.1 or 1.2 profile and its original `records.sqlite`. Checksums, sizes, identities, metadata hashes and line locators are checked. Version 1.2 also collects direct values on `dc.rights`. Both versions deliver `data.licenses` as an array of strings. A multi-network package is restricted to the selected network. A valid empty export publishes zero evaluated items.
 
 The dictionary retains the inventory filters: omit empty strings, COAR and info:eu-repo prefixes, and text longer than 120 Unicode code points. Complete HTTP(S) URLs without whitespace are exempt from that inventory length limit. The export profile already imposes its own 300-code-point limit. Normalization runs once per distinct eligible literal, including previously unseen values. The second pass associates confirmed dictionary results with individual exported items.
 
@@ -86,6 +86,20 @@ enrichments lookup edition-001/enrichments.sqlite --identifier oai:example:1
 ```
 
 Ingestion accepts JSONL and JSONL.GZ. A call commits its iterable atomically. A failed or interrupted batch rolls back. Separate files can serve as batches within an immutable run descriptor. Publish after all intended batches complete. Each result replaces the producer's entire contribution to that item. Empty `fields` records an evaluated empty result. Omitted items retain their previous results. A new run ID permits new provenance. Identity or input-hash conflicts reject the batch. The most recently committed result for each item and producer is current.
+
+## Combine published editions
+
+Use `enrichments merge` to build one edition for an `ImportEnrichments` rule with mappings for multiple producers. Each input is a published edition directory or the path to its manifest. For installed Argentina editions, run:
+
+```sh
+enrichments merge /srv/metadata-enrichments/ar-combined-edition \
+  /volumes/tmp/data/AR/enrichments/license.manifest.json \
+  /volumes/tmp/data/AR/enrichments/ford.manifest.json
+```
+
+All inputs must have the same network, snapshot and variant. The output contains the union of catalog IDs and preserves each producer's results, including empty evaluations, the order and attributes of occurrences, and run metadata. A shared ID must have the same OAI identifier and metadata hash in every input. Conflicting run metadata, duplicate results for the same catalog ID and producer, and checksum mismatches cause the merge to fail.
+
+The new directory contains `enrichments.sqlite` and `manifest.json`. The output manifest records the input manifests and SQLite hashes. Rebuild the combined edition when either input changes. To activate it, install it and configure one rule with all desired mappings and their producer IDs.
 
 ## Install an edition for the transformer
 

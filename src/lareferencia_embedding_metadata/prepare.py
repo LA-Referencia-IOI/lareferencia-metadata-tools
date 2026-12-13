@@ -21,7 +21,7 @@ from . import annotation_profiles, combined, postprocess
 IDENTITY = ("network", "catalogId", "identifier", "metadataHash")
 FAMILIES = ("titles", "abstracts", "keywords", "affiliations", "funders", "documentTypes", "otherDescriptions")
 INPUT_FIELDS = ("titles", "descriptions", "keywords", "affiliations", "funders", "types")
-PROFILES = {("bibliographic-roles", "1.0"), ("classification-embeddings", "2.0"), annotation_profiles.FORD_MAPPING}
+PROFILES = postprocess.BIBLIOGRAPHIC_MAPPINGS | {annotation_profiles.FORD_MAPPING}
 PART = re.compile(r"[^/]+/part-[0-9]+\.jsonl(?:\.gz)?")
 INDEX = """CREATE TABLE records (
     network TEXT NOT NULL, catalog_id TEXT NOT NULL,
@@ -277,7 +277,8 @@ def prepare(root, output, models, *, combine=False, include_provenance=False, an
             "packageType": "embedding-inputs" if combine else "annotated-metadata",
             "packageId": package_id, "status": status, "startedAt": started, "finishedAt": now(),
             "counts": totals, "countsByNetwork": networks, "parts": data_parts,
-            "annotationProfile": {"name": resolved_profile, "version": "1.0", "requested": annotation_profile},
+            "annotationProfile": {"name": resolved_profile, "version": "1.1" if resolved_profile == "ford-level2" else "1.0",
+                                  "requested": annotation_profile},
             "files": [{"path": name, "bytes": (dest / name).stat().st_size, "sha256": postprocess.sha(dest / name)}
                       for name in names],
         }

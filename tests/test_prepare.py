@@ -213,20 +213,23 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(origins['subjectTerms'], [[['subjects', 2], ['subjects', 3]], [['subjects', 4]]])
         self.assertEqual(origins['subjects'], [['subjects', i] for i in range(9)])
         manifest = json.loads((dest/'manifest.json').read_bytes())
-        self.assertEqual(manifest['annotationProfile'], {'name':'ford-level2', 'version':'1.0', 'requested':'auto'})
+        self.assertEqual(manifest['annotationProfile'], {'name':'ford-level2', 'version':'1.1', 'requested':'auto'})
         self.assertEqual(manifest['counts']['subjectTerms'], 2)
         self.assertEqual(manifest['counts']['recordsWithSubjectTerms'], 1)
         self.assertEqual(manifest['counts']['subjectOccurrences'], 10)
         self.assertTrue(list(build_inputs(dest)))
 
     def test_existing_profiles_auto_matches_explicit_and_opt_in_ford(self):
-        for name, ver in [('bibliographic-roles', '1.0'), ('classification-embeddings', '2.0')]:
+        for name, ver in [('bibliographic-roles', '1.0'), ('bibliographic-roles', '1.1'),
+                          ('classification-embeddings', '2.0'), ('classification-embeddings', '2.1')]:
             self.profile.update(name=name, version=ver)
             (self.root/'mapping.json').write_text(p.compact(self.profile))
             self.rows[0]['data']['keywords'] = [{'value':'http://purl.org/becyt/ford/5.4'}]
             self.dump()
+            _, parts = p.postprocess.package_parts(self.root)
+            self.assertEqual(parts, [self.root / self.part])
             for combine in [False, True]:
-                with self.subTest(mapping=name, combine=combine):
+                with self.subTest(mapping=name, version=ver, combine=combine):
                     _, auto = self.execute(combine=combine, include_provenance=True)
                     _, explicit = self.execute(combine=combine, include_provenance=True,
                                                annotation_profile='bibliographic')
@@ -299,3 +302,37 @@ class PackageTest(unittest.TestCase):
         (ann/(self.part+'.gz')).write_bytes(b'broken')
         with self.assertRaisesRegex(ValueError, 'inventory'):
             c.prepare(ann, self.output, 'predict', 'plain')
+
+
+    def test_label_profiles_select_their_own_codes_and_preserve_text(self):
+        from lareferencia_embedding_metadata import classification as c
+
+        data = {"titles": [{"value": "Título", "language": "pt"}], "abstracts": [],
+                "subjectTerms": [{"scheme": "becyt-ford", "code": code} for code in ("5.3", "5.5", "2.1")]}
+        data["subjectTerms"].extend({"scheme": "ods", "code": code} for code in ("4", "7", "4"))
+        row = {"network": "BR", "catalogId": "item", "data": data}
+        for profile, expected in [("ford-level1", ["5", "2"]), ("ford-level2", ["5.3", "5.5", "2.1"]),
+                                  ("ods", ["4", "7"])]:
+            item = c.example(row, "gemma-classification", False, profile)
+            self.assertEqual(item["text"], "task: classification | query: Título")
+            self.assertEqual(item["labels"], expected)
+        self.assertIsNone(c.classification_labels([], "ods"))
+        self.assertEqual(c.classification_labels([{"scheme": "becyt-ford", "code": "5"}], "ford-level1"), ["5"])
+        with self.assertRaises(ValueError):
+            c.classification_labels([{"scheme": "ods", "code": "18"}], "ods")
+
+    def test_peruvian_ford_alignment_preserves_subjects_and_origins(self):
+        subjects = [{"value": value} for value in (
+            "https://purl.org/pe-repo/ocde/ford#5.02.04",
+            "http://purl.org/pe-repo/ocde/ford#5.02.00",
+            "https://purl.org/becyt/ford/5.2",
+            "https://purl.org/pe-repo/ocde/ford#4.00.00",
+            "https://purl.org/pe-repo/ocde/ford#2.03.01",
+            "https://purl.org/pe-repo/ocde/ford#2.11.04",
+        )]
+        data, origins = {}, {}
+        p.annotation_profiles.ford_view(data, origins, subjects, "subjects", include_provenance=True)
+        self.assertEqual(data["subjects"], subjects)
+        self.assertEqual([term["code"] for term in data["subjectTerms"]], ["5.2", "2.11"])
+        self.assertEqual(origins["subjectTerms"], [[["subjects", 0], ["subjects", 1], ["subjects", 2]],
+                                                  [["subjects", 5]]])
